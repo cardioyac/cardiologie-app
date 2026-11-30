@@ -173,7 +173,7 @@ function RichEditor({ value, onChange, onUploadImage }) {
       <div ref={ref} className="re rt" contentEditable suppressContentEditableWarning
         onInput={emit} onBlur={() => { saveSel(); emit(); }} onKeyUp={saveSel} onMouseUp={saveSel}
         onClick={e => { if (e.target.tagName === "IMG") { const w = e.target.style.width; e.target.style.width = w === "30%" ? "60%" : w === "60%" ? "100%" : "30%"; emit(); } }}
-        style={{ minHeight:140, padding:"10px 14px", border:"1px solid #DDD5CC", borderRadius:6, background:"#fff", fontFamily:"'Cormorant Garamond',serif", fontSize:16, lineHeight:1.7, outline:"none" }} />
+        style={{ minHeight:140, padding:"10px 14px", border:"1px solid #DDD5CC", borderRadius:6, background:"#fff", fontSize:16, lineHeight:1.6, outline:"none" }} />
       <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, color:"#B0A090", marginTop:4 }}>Astuce : cliquez sur une image pour changer sa taille (petite / moyenne / grande).</div>
     </div>
   );
@@ -507,7 +507,7 @@ export default function CardiologyApp() {
   };
 
   const css = `
-    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600;700&display=swap');
     * { box-sizing:border-box; margin:0; padding:0; }
     .si { background:#F7F4F0; border:1px solid #DDD5CC; border-radius:6px; color:#1A1A1A; font-family:'JetBrains Mono',monospace; font-size:13px; padding:10px 16px 10px 36px; width:100%; outline:none; transition:border-color 0.2s; }
     .si::placeholder { color:#B0A89E; }
@@ -535,6 +535,8 @@ export default function CardiologyApp() {
     .id { position:absolute; top:6px; right:6px; background:rgba(255,255,255,0.92); border:1px solid #EDE6DF; border-radius:3px; width:24px; height:24px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; color:#A09080; transition:all 0.15s; }
     .id:hover { background:#FDF0EE; color:${ACCENT}; }
     .ic { padding:5px 8px; font-family:'JetBrains Mono',monospace; font-size:9px; color:#A09080; background:#FDFAF8; letter-spacing:0.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .body-text, .rt { font-family:'Source Sans 3',-apple-system,'Segoe UI',sans-serif; font-variant-numeric:lining-nums; }
+    .body-text > div { margin-bottom:6px; }
     .rt ul { padding-left:24px; margin:6px 0; list-style:disc; }
     .rt ol { padding-left:24px; margin:6px 0; list-style:decimal; }
     .rt h3 { font-size:1.25em; font-weight:700; margin:10px 0 4px; }
@@ -560,6 +562,12 @@ export default function CardiologyApp() {
       {/* HEADER */}
       <div style={{ background:"#FFFFFF", borderBottom:"1px solid #E8E0D8", padding:"32px 24px 24px" }}>
         <div style={{ maxWidth:900, margin:"0 auto" }}>
+          {isAdmin && (
+            <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:10 }}>
+          <div style={{ background:ACCENT, color:"#fff", fontFamily:"'JetBrains Mono',monospace", fontSize:10, padding:"4px 10px", borderRadius:3, letterSpacing:"0.08em" }}>ADMIN</div>
+          <button onClick={handleAdminLogout} style={{ background:"#fff", border:"1px solid " + ACCENT + "50", color:ACCENT, fontFamily:"'JetBrains Mono',monospace", fontSize:10, padding:"4px 10px", borderRadius:3, cursor:"pointer", letterSpacing:"0.08em" }}>Déconnexion</button>
+            </div>
+          )}
           <span style={{ fontSize:11, fontFamily:"'JetBrains Mono',monospace", color:"#B08070", letterSpacing:"0.15em", textTransform:"uppercase" }}>v1.0 — Référentiel clinique</span>
           <h1 onClick={handleLogoTap} style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:"clamp(32px,5vw,56px)", fontWeight:300, letterSpacing:"-0.02em", lineHeight:1, marginBottom:8, color:"#1A1A1A", cursor:"default", userSelect:"none", marginTop:4 }}>
             Cardiologie<span style={{ color:ACCENT, fontStyle:"italic" }}> Clinique</span>
@@ -655,7 +663,7 @@ export default function CardiologyApp() {
                 <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:ACCENT, letterSpacing:"0.14em", textTransform:"uppercase", marginBottom:12, paddingBottom:8, borderBottom:"2px solid " + ACCENT + "30" }}>
                   {sec.titre}
                 </div>
-                <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:sec.titre === "Sources" ? 16 : 19, color:"#2A1A10", lineHeight:1.9 }}>
+                <div className="body-text" style={{ fontSize:sec.titre === "Sources" ? 15 : 17, color:"#241812", lineHeight:1.65 }}>
                   {textOfHtml(sec.contenu) || /<img/i.test(sec.contenu || "") ? (isHtml(sec.contenu) ? <div className="rt" onClick={e => { if (e.target.tagName === "IMG") setLightbox(e.target.src); }} style={{ cursor:"default" }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(sec.contenu) }} /> : renderMarkdown(sec.contenu)) : (sec.titre !== "Sources" && sectionEmpty(sec) ? "Contenu à venir." : null)}
                 </div>
                 {(sec.images || []).map((u, i) => <img key={u + i} src={u} alt="" onClick={() => setLightbox(u)} style={{ width:"100%", borderRadius:8, marginTop:12, border:"1px solid #EDE6DF", cursor:"zoom-in" }} />)}
@@ -1044,13 +1052,6 @@ export default function CardiologyApp() {
         </div>
       )}
 
-      {/* ADMIN INDICATOR */}
-      {isAdmin && (
-        <div style={{ position:"fixed", bottom:88, left:12, zIndex:90, display:"flex", alignItems:"center", gap:8, opacity:0.9 }}>
-          <div style={{ background:ACCENT, color:"#fff", fontFamily:"'JetBrains Mono',monospace", fontSize:10, padding:"4px 10px", borderRadius:3, letterSpacing:"0.08em" }}>ADMIN</div>
-          <button onClick={handleAdminLogout} style={{ background:"#fff", border:"1px solid " + ACCENT + "50", color:ACCENT, fontFamily:"'JetBrains Mono',monospace", fontSize:10, padding:"4px 10px", borderRadius:3, cursor:"pointer", letterSpacing:"0.08em" }}>Déconnexion</button>
-        </div>
-      )}
     </div>
   );
 }
