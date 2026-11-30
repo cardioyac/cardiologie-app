@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://gkkkiwvbvubzazdpjpea.supabase.co";
@@ -90,6 +90,94 @@ const DOCTORS = [
   { nom:"Dr VENET", tel:"22 11 33" },
   { nom:"Dr YOU", tel:"22 02 54" },
 ];
+
+const isHtml = (t) => typeof t === "string" && /^\s*</.test(t);
+const escHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const mdToHtml = (t) => {
+  if (!t) return "";
+  if (isHtml(t)) return t;
+  const bold = (x) => escHtml(x).replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
+  let out = ""; let inList = false;
+  t.split("\n").forEach(line => {
+    if (/^[-•]\s/.test(line)) {
+      if (!inList) { out += "<ul>"; inList = true; }
+      out += "<li>" + bold(line.replace(/^[-•]\s/, "")) + "</li>";
+    } else {
+      if (inList) { out += "</ul>"; inList = false; }
+      out += line === "" ? "<br>" : "<div>" + bold(line) + "</div>";
+    }
+  });
+  if (inList) out += "</ul>";
+  return out;
+};
+const sanitizeHtml = (html) => {
+  try {
+    const doc = new DOMParser().parseFromString(html || "", "text/html");
+    doc.querySelectorAll("script,iframe,object,embed,style,link,meta").forEach(n => n.remove());
+    doc.querySelectorAll("*").forEach(el => {
+      Array.from(el.attributes).forEach(a => {
+        const n = a.name.toLowerCase();
+        if (n.startsWith("on") || ((n === "href" || n === "src") && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
+      });
+    });
+    return doc.body.innerHTML;
+  } catch (e) { return ""; }
+};
+const textOfHtml = (html) => (html || "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+const sectionEmpty = (sec) => !textOfHtml(sec.contenu) && !/<img/i.test(sec.contenu || "") && !(sec.images || []).length && !(sec.pdfs || []).length;
+
+function RichEditor({ value, onChange, onUploadImage }) {
+  const ref = useRef(null);
+  const saved = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.innerHTML = mdToHtml(value); }, []);
+  const saveSel = () => {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && ref.current && ref.current.contains(sel.anchorNode)) saved.current = sel.getRangeAt(0).cloneRange();
+  };
+  const restore = () => {
+    if (!ref.current) return;
+    ref.current.focus();
+    if (saved.current) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(saved.current); }
+  };
+  const emit = () => { if (ref.current) onChange(ref.current.innerHTML); };
+  const cmd = (c, v) => { restore(); document.execCommand(c, false, v || null); emit(); saveSel(); };
+  const table = () => {
+    const cell = '<td style="border:1px solid #BBB;padding:6px;min-width:60px">&nbsp;</td>';
+    const row = "<tr>" + cell + cell + cell + "</tr>";
+    cmd("insertHTML", '<table style="border-collapse:collapse;width:100%;margin:8px 0">' + row + row + row + "</table><div><br></div>");
+  };
+  const onImg = async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    const url = await onUploadImage(f);
+    if (url) cmd("insertImage", url);
+  };
+  const tb = { fontFamily:"'JetBrains Mono',monospace", fontSize:11, padding:"5px 9px", background:"#F2EDE8", border:"1px solid #DDD5CC", borderRadius:3, cursor:"pointer", color:"#4A3A30", minWidth:30 };
+  const B = (label, fn, style) => <button type="button" onMouseDown={e => e.preventDefault()} onClick={fn} style={{ ...tb, ...(style || {}) }}>{label}</button>;
+  return (
+    <div>
+      <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginBottom:6 }}>
+        {B("G", () => cmd("bold"), { fontWeight:700 })}
+        {B("I", () => cmd("italic"), { fontStyle:"italic" })}
+        {B("S", () => cmd("underline"), { textDecoration:"underline" })}
+        {B("Titre", () => cmd("formatBlock", "h3"))}
+        {B("Texte", () => cmd("formatBlock", "div"))}
+        {B("Liste", () => cmd("insertUnorderedList"))}
+        {B("1.2.3", () => cmd("insertOrderedList"))}
+        {B("Rouge", () => cmd("foreColor", "#C0392B"), { color:"#C0392B" })}
+        {B("Noir", () => cmd("foreColor", "#2A1A10"))}
+        {B("Surligner", () => cmd("hiliteColor", "#FFF3A3"))}
+        {B("Tableau", table)}
+        <label style={{ ...tb, display:"inline-block" }} onMouseDown={saveSel}>Image<input type="file" accept="image/*" style={{ display:"none" }} onChange={onImg} /></label>
+      </div>
+      <div ref={ref} className="re rt" contentEditable suppressContentEditableWarning
+        onInput={emit} onBlur={() => { saveSel(); emit(); }} onKeyUp={saveSel} onMouseUp={saveSel}
+        onClick={e => { if (e.target.tagName === "IMG") { const w = e.target.style.width; e.target.style.width = w === "30%" ? "60%" : w === "60%" ? "100%" : "30%"; emit(); } }}
+        style={{ minHeight:140, padding:"10px 14px", border:"1px solid #DDD5CC", borderRadius:6, background:"#fff", fontFamily:"'Cormorant Garamond',serif", fontSize:16, lineHeight:1.7, outline:"none" }} />
+      <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, color:"#B0A090", marginTop:4 }}>Astuce : cliquez sur une image pour changer sa taille (petite / moyenne / grande).</div>
+    </div>
+  );
+}
 
 export default function CardiologyApp() {
   const [mainTab, setMainTab] = useState("pathologies");
@@ -379,6 +467,13 @@ export default function CardiologyApp() {
 
   const addSection = () => setEditData(prev => ({ ...prev, sections: [...getSections(prev), { id: newId(), titre: "Nouvelle section", contenu: "", images: [], pdfs: [] }] }));
 
+  const uploadImageFile = async (file) => {
+    const safe = "sections/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const up = await supabase.storage.from("documents").upload(safe, file);
+    if (up.error) { alert("Erreur upload : " + up.error.message); return null; }
+    return supabase.storage.from("documents").getPublicUrl(safe).data.publicUrl;
+  };
+
   const uploadToSection = async (secId, file, kind) => {
     if (!file) return;
     const safe = "sections/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -439,6 +534,13 @@ export default function CardiologyApp() {
     .id { position:absolute; top:6px; right:6px; background:rgba(255,255,255,0.92); border:1px solid #EDE6DF; border-radius:3px; width:24px; height:24px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; color:#A09080; transition:all 0.15s; }
     .id:hover { background:#FDF0EE; color:${ACCENT}; }
     .ic { padding:5px 8px; font-family:'JetBrains Mono',monospace; font-size:9px; color:#A09080; background:#FDFAF8; letter-spacing:0.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rt ul { padding-left:24px; margin:6px 0; list-style:disc; }
+    .rt ol { padding-left:24px; margin:6px 0; list-style:decimal; }
+    .rt h3 { font-size:1.25em; font-weight:700; margin:10px 0 4px; }
+    .rt img { max-width:100%; border-radius:6px; margin:6px 0; }
+    .rt table { border-collapse:collapse; width:100%; margin:8px 0; }
+    .rt td, .rt th { border:1px solid #BBB; padding:6px; }
+    .re img { cursor:pointer; }
     .bn { position:fixed; bottom:0; left:0; right:0; background:#FFFFFF; border-top:1px solid #EDE6DF; display:flex; z-index:40; box-shadow:0 -4px 20px rgba(0,0,0,0.06); }
     .nb { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px 0 12px; background:transparent; border:none; cursor:pointer; transition:all 0.15s; gap:4px; position:relative; }
     .nb.active { background:#FDF5F3; }
@@ -543,17 +645,17 @@ export default function CardiologyApp() {
           </div>
 
           <div style={{ background:"#FDFAF8", borderBottom:"1px solid #EDE6DF", padding:"12px 24px", display:"flex", gap:8, overflowX:"auto", position:"sticky", top:57, zIndex:9 }}>
-            {getSections(selectedItem).filter(sc => !(sc.titre === "Sources" && !sc.contenu && !(sc.images||[]).length && !(sc.pdfs||[]).length)).map(s => <button key={s.id} className={"st" + (activeSection === s.id ? " active" : "")} onClick={() => { setActiveSection(s.id); const el = document.getElementById("sec-" + s.id); if (el) el.scrollIntoView({ behavior:"smooth", block:"start" }); }} style={{ flexShrink:0 }}>{s.titre}</button>)}
+            {getSections(selectedItem).filter(sc => !(sc.titre === "Sources" && sectionEmpty(sc))).map(s => <button key={s.id} className={"st" + (activeSection === s.id ? " active" : "")} onClick={() => { setActiveSection(s.id); const el = document.getElementById("sec-" + s.id); if (el) el.scrollIntoView({ behavior:"smooth", block:"start" }); }} style={{ flexShrink:0 }}>{s.titre}</button>)}
           </div>
 
           <div style={{ maxWidth:700, margin:"0 auto", padding:"32px 24px" }}>
-            {getSections(selectedItem).filter(sec => !(sec.titre === "Sources" && !sec.contenu && !(sec.images||[]).length && !(sec.pdfs||[]).length)).map(sec => (
+            {getSections(selectedItem).filter(sec => !(sec.titre === "Sources" && sectionEmpty(sec))).map(sec => (
               <div key={sec.id} id={"sec-" + sec.id} style={{ marginBottom:32, scrollMarginTop:130 }}>
                 <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:ACCENT, letterSpacing:"0.14em", textTransform:"uppercase", marginBottom:12, paddingBottom:8, borderBottom:"2px solid " + ACCENT + "30" }}>
                   {sec.titre}
                 </div>
                 <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:sec.titre === "Sources" ? 16 : 19, color:"#2A1A10", lineHeight:1.9 }}>
-                  {sec.contenu ? renderMarkdown(sec.contenu) : (sec.titre !== "Sources" && !(sec.images||[]).length && !(sec.pdfs||[]).length ? "Contenu à venir." : null)}
+                  {textOfHtml(sec.contenu) || /<img/i.test(sec.contenu || "") ? (isHtml(sec.contenu) ? <div className="rt" dangerouslySetInnerHTML={{ __html: sanitizeHtml(sec.contenu) }} /> : renderMarkdown(sec.contenu)) : (sec.titre !== "Sources" && sectionEmpty(sec) ? "Contenu à venir." : null)}
                 </div>
                 {(sec.images || []).map((u, i) => <img key={u + i} src={u} alt="" style={{ width:"100%", borderRadius:8, marginTop:12, border:"1px solid #EDE6DF" }} />)}
                 {(sec.pdfs || []).map((p, i) => (
@@ -870,7 +972,7 @@ export default function CardiologyApp() {
       {/* EDIT MODAL */}
       {editMode && editData && (
         <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.4)", zIndex:100, display:"flex", alignItems:"center", justifyContent:"center", padding:24, overflowY:"auto", animation:"fadeIn 0.2s ease" }}>
-          <div style={{ background:"#FFF", borderRadius:12, padding:32, width:"100%", maxWidth:560, border:"1px solid #EDE6DF", boxShadow:"0 20px 60px rgba(0,0,0,0.15)", maxHeight:"90vh", overflowY:"auto" }}>
+          <div style={{ background:"#FFF", borderRadius:12, padding:32, width:"100%", maxWidth:720, border:"1px solid #EDE6DF", boxShadow:"0 20px 60px rgba(0,0,0,0.15)", maxHeight:"90vh", overflowY:"auto" }}>
             <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:24, fontWeight:600, color:"#1A1A1A", marginBottom:4 }}>{editData.id ? "Modifier" : mainTab === "pathologies" ? "Nouvelle pathologie" : "Nouveau médicament"}</div>
             <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:10, color:"#B08070", letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:24 }}>{editData.title || "Nouveau"}</div>
 
@@ -901,16 +1003,7 @@ export default function CardiologyApp() {
                     <button type="button" disabled={idx === arr.length - 1} onClick={() => moveSection(sec.id, 1)} style={btnS}>Bas</button>
                     <button type="button" onClick={() => deleteSection(sec.id)} style={{ ...btnS, color:ACCENT }}>Suppr.</button>
                   </div>
-                  <div style={{ display:"flex", gap:6, marginBottom:6 }}>
-                    {[
-                      { label:"• Liste", fn: (v, ss, ee) => v.substring(0,ss) + "\n- " + v.substring(ss,ee) + v.substring(ee) },
-                      { label:"**Gras**", fn: (v, ss, ee) => v.substring(0,ss) + "**" + (v.substring(ss,ee) || "texte") + "**" + v.substring(ee) },
-                      { label:"↵ Saut", fn: (v, ss, ee) => v.substring(0,ss) + "\n" + v.substring(ee) },
-                    ].map(btn => (
-                      <button key={btn.label} type="button" onClick={() => { const el = document.getElementById("ta-" + sec.id); if (!el) return; updateSection(sec.id, { contenu: btn.fn(sec.contenu || "", el.selectionStart, el.selectionEnd) }); }} style={btnS}>{btn.label}</button>
-                    ))}
-                  </div>
-                  <textarea id={"ta-" + sec.id} value={sec.contenu || ""} onChange={e => updateSection(sec.id, { contenu: e.target.value })} rows={5} style={{ width:"100%", padding:"10px 14px", border:"1px solid #DDD5CC", borderRadius:6, fontFamily:"'Cormorant Garamond',serif", fontSize:15, outline:"none", background:"#fff", resize:"vertical", lineHeight:1.7 }} />
+                  <RichEditor key={sec.id} value={sec.contenu || ""} onChange={html => updateSection(sec.id, { contenu: html })} onUploadImage={uploadImageFile} />
                   <div style={{ marginTop:8, display:"grid", gap:6 }}>
                     {(sec.images || []).map((u, i) => (
                       <div key={u + i} style={{ display:"flex", gap:8, alignItems:"center" }}>
@@ -927,7 +1020,6 @@ export default function CardiologyApp() {
                     ))}
                   </div>
                   <div style={{ display:"flex", gap:8, marginTop:8, flexWrap:"wrap" }}>
-                    <label style={{ ...btnS, display:"inline-block" }}>+ Image<input type="file" accept="image/*" style={{ display:"none" }} onChange={e => { uploadToSection(sec.id, e.target.files[0], "image"); e.target.value = ""; }} /></label>
                     <label style={{ ...btnS, display:"inline-block" }}>+ PDF<input type="file" accept="application/pdf" style={{ display:"none" }} onChange={e => { uploadToSection(sec.id, e.target.files[0], "pdf"); e.target.value = ""; }} /></label>
                   </div>
                 </div>
