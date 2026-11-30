@@ -659,8 +659,8 @@ export default function CardiologyApp() {
 
           <div style={{ maxWidth:700, margin:"0 auto", padding:"32px 24px" }}>
             {getSections(selectedItem).filter(sec => !(sec.titre === "Sources" && sectionEmpty(sec))).map(sec => (
-              <div key={sec.id} id={"sec-" + sec.id} style={{ marginBottom:32, scrollMarginTop:130 }}>
-                <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:ACCENT, letterSpacing:"0.14em", textTransform:"uppercase", marginBottom:12, paddingBottom:8, borderBottom:"2px solid " + ACCENT + "30" }}>
+              <div key={sec.id} id={"sec-" + sec.id} style={{ marginBottom:44, scrollMarginTop:130 }}>
+                <div style={{ fontFamily:"'Source Sans 3',sans-serif", fontSize:18, fontWeight:700, color:"#fff", background:ACCENT, letterSpacing:"0.06em", textTransform:"uppercase", marginBottom:16, padding:"10px 16px", borderRadius:6, boxShadow:"0 2px 6px rgba(192,57,43,0.25)" }}>
                   {sec.titre}
                 </div>
                 <div className="body-text" style={{ fontSize:sec.titre === "Sources" ? 15 : 17, color:"#241812", lineHeight:1.65 }}>
