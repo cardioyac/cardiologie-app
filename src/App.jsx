@@ -202,6 +202,7 @@ export default function CardiologyApp() {
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [annuaire, setAnnuaire] = useState({});
   const [annuaireEdit, setAnnuaireEdit] = useState(false);
+  const [lightbox, setLightbox] = useState(null);
   const [ressources, setRessources] = useState([]);
   const [resEdit, setResEdit] = useState(false);
   const [resForm, setResForm] = useState({ titre:"", description:"", url:"" });
@@ -537,7 +538,7 @@ export default function CardiologyApp() {
     .rt ul { padding-left:24px; margin:6px 0; list-style:disc; }
     .rt ol { padding-left:24px; margin:6px 0; list-style:decimal; }
     .rt h3 { font-size:1.25em; font-weight:700; margin:10px 0 4px; }
-    .rt img { max-width:100%; border-radius:6px; margin:6px 0; }
+    .rt img { max-width:100%; border-radius:6px; margin:6px 0; cursor:zoom-in; }
     .rt table { border-collapse:collapse; width:100%; margin:8px 0; }
     .rt td, .rt th { border:1px solid #BBB; padding:6px; }
     .re img { cursor:pointer; }
@@ -655,9 +656,9 @@ export default function CardiologyApp() {
                   {sec.titre}
                 </div>
                 <div style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:sec.titre === "Sources" ? 16 : 19, color:"#2A1A10", lineHeight:1.9 }}>
-                  {textOfHtml(sec.contenu) || /<img/i.test(sec.contenu || "") ? (isHtml(sec.contenu) ? <div className="rt" dangerouslySetInnerHTML={{ __html: sanitizeHtml(sec.contenu) }} /> : renderMarkdown(sec.contenu)) : (sec.titre !== "Sources" && sectionEmpty(sec) ? "Contenu à venir." : null)}
+                  {textOfHtml(sec.contenu) || /<img/i.test(sec.contenu || "") ? (isHtml(sec.contenu) ? <div className="rt" onClick={e => { if (e.target.tagName === "IMG") setLightbox(e.target.src); }} style={{ cursor:"default" }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(sec.contenu) }} /> : renderMarkdown(sec.contenu)) : (sec.titre !== "Sources" && sectionEmpty(sec) ? "Contenu à venir." : null)}
                 </div>
-                {(sec.images || []).map((u, i) => <img key={u + i} src={u} alt="" style={{ width:"100%", borderRadius:8, marginTop:12, border:"1px solid #EDE6DF" }} />)}
+                {(sec.images || []).map((u, i) => <img key={u + i} src={u} alt="" onClick={() => setLightbox(u)} style={{ width:"100%", borderRadius:8, marginTop:12, border:"1px solid #EDE6DF", cursor:"zoom-in" }} />)}
                 {(sec.pdfs || []).map((p, i) => (
                   <div key={p.url + i} style={{ marginTop:12 }}>
                     <iframe src={p.url} title={p.nom} style={{ width:"100%", height:520, border:"1px solid #EDE6DF", borderRadius:8, background:"#fff" }} />
@@ -1033,6 +1034,13 @@ export default function CardiologyApp() {
             </div>
             {saveSuccess && <div style={{ textAlign:"center", marginTop:12, fontFamily:"'JetBrains Mono',monospace", fontSize:11, color:"#2ECC71" }}>OK Sauvegardé avec succès</div>}
           </div>
+        </div>
+      )}
+
+      {lightbox && (
+        <div onClick={() => setLightbox(null)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.92)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:12, cursor:"zoom-out" }}>
+          <img src={lightbox} alt="" style={{ maxWidth:"100%", maxHeight:"100%", objectFit:"contain", touchAction:"pinch-zoom" }} />
+          <div style={{ position:"fixed", top:14, right:18, color:"#fff", fontFamily:"'JetBrains Mono',monospace", fontSize:12, letterSpacing:"0.08em" }}>FERMER</div>
         </div>
       )}
 
